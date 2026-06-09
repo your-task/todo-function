@@ -1,0 +1,311 @@
+openapi: 3.1.0
+
+info:
+  title: Todo Function API
+  description: Serverless Todo management API backed by DynamoDB, deployed on AWS Lambda.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8080
+    description: Local / TestTodoFunctionApplication
+  - url: https://{apiId}.execute-api.{region}.amazonaws.com/{stage}
+    description: AWS API Gateway
+    variables:
+      apiId:
+        default: your-api-id
+      region:
+        default: eu-central-1
+      stage:
+        default: prod
+
+tags:
+  - name: todos
+    description: Todo CRUD operations
+  - name: tags
+    description: Tag discovery across todos
+
+paths:
+  /todo:
+    get:
+      tags: [todos]
+      summary: List all todos
+      operationId: listTodos
+      responses:
+        '200':
+          description: All todos in the table
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Todo'
+              example:
+                - id: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                  title: "Buy groceries"
+                  description: "Milk, eggs, bread"
+                  status: "PENDING"
+                  priority: "HIGH"
+                  dueDate: "2026-06-30"
+                  tags: ["personal", "urgent"]
+                  createdAt: "2026-06-09T13:00:00Z"
+                  updatedAt: "2026-06-09T13:00:00Z"
+
+    post:
+      tags: [todos]
+      summary: Create a todo
+      operationId: createTodo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TodoRequest'
+            examples:
+              minimal:
+                summary: Title only — status and priority default
+                value:
+                  title: "Buy groceries"
+              full:
+                summary: All fields supplied
+                value:
+                  title: "Buy groceries"
+                  description: "Milk, eggs, bread"
+                  status: "IN_PROGRESS"
+                  priority: "HIGH"
+                  dueDate: "2026-06-30"
+                  tags: ["personal", "urgent"]
+      responses:
+        '201':
+          description: Todo created. `id`, `createdAt`, `updatedAt` are server-generated. `status` defaults to `PENDING`, `priority` defaults to `LOW` if not supplied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+
+  /todo/tags:
+    get:
+      tags: [tags]
+      summary: List all distinct tags
+      description: Scans all todos and returns a deduplicated, alphabetically sorted list of every tag in use. Returns an empty array when no todos have tags.
+      operationId: listTags
+      responses:
+        '200':
+          description: Distinct sorted tags across all todos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+              examples:
+                withTags:
+                  summary: Tags present
+                  value: ["personal", "urgent", "work"]
+                empty:
+                  summary: No tags exist yet
+                  value: []
+
+  /todo/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: UUID of the todo
+        schema:
+          type: string
+          format: uuid
+        example: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+
+    get:
+      tags: [todos]
+      summary: Get a todo by ID
+      operationId: getTodoById
+      responses:
+        '200':
+          description: Todo found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '404':
+          description: Todo not found
+
+    put:
+      tags: [todos]
+      summary: Replace a todo (full update)
+      description: Replaces all mutable fields. `createdAt` is preserved from the original record; `updatedAt` is set to the current server time.
+      operationId: updateTodo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TodoRequest'
+            example:
+              title: "Buy groceries"
+              description: "Updated list"
+              status: "IN_PROGRESS"
+              priority: "HIGH"
+              dueDate: "2026-06-30"
+              tags: ["personal"]
+      responses:
+        '200':
+          description: Todo replaced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '404':
+          description: Todo not found
+
+    patch:
+      tags: [todos]
+      summary: Partially update a todo
+      description: Only supplied fields are updated. Omitted fields retain their current values. `updatedAt` is always refreshed.
+      operationId: patchTodo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TodoPatch'
+            examples:
+              statusOnly:
+                summary: Advance status
+                value:
+                  status: "COMPLETED"
+              addTags:
+                summary: Replace tags list
+                value:
+                  tags: ["work", "done"]
+      responses:
+        '200':
+          description: Todo updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Todo'
+        '404':
+          description: Todo not found
+
+    delete:
+      tags: [todos]
+      summary: Delete a todo
+      operationId: deleteTodo
+      responses:
+        '204':
+          description: Todo deleted (or did not exist)
+
+components:
+  schemas:
+
+    Todo:
+      type: object
+      description: A persisted todo item as returned by the API.
+      required: [id, title, status, priority, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Server-generated UUID. Read-only.
+          example: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+        title:
+          type: string
+          example: "Buy groceries"
+        description:
+          type: string
+          nullable: true
+          example: "Milk, eggs, bread"
+        status:
+          $ref: '#/components/schemas/TodoStatus'
+        priority:
+          $ref: '#/components/schemas/TodoPriority'
+        dueDate:
+          type: string
+          format: date
+          nullable: true
+          description: ISO-8601 date (YYYY-MM-DD)
+          example: "2026-06-30"
+        tags:
+          type: array
+          items:
+            type: string
+          nullable: true
+          example: ["work", "urgent"]
+        createdAt:
+          type: string
+          format: date-time
+          description: Server-set on creation. Read-only.
+          example: "2026-06-09T13:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          description: Server-set on every write. Read-only.
+          example: "2026-06-09T14:30:00Z"
+
+    TodoRequest:
+      type: object
+      description: Request body for POST (create) and PUT (full replace).
+      required: [title]
+      properties:
+        title:
+          type: string
+          example: "Buy groceries"
+        description:
+          type: string
+          nullable: true
+          example: "Milk, eggs, bread"
+        status:
+          $ref: '#/components/schemas/TodoStatus'
+        priority:
+          $ref: '#/components/schemas/TodoPriority'
+        dueDate:
+          type: string
+          format: date
+          nullable: true
+          example: "2026-06-30"
+        tags:
+          type: array
+          items:
+            type: string
+          nullable: true
+          example: ["work", "urgent"]
+
+    TodoPatch:
+      type: object
+      description: Request body for PATCH. All fields are optional — only supplied fields are applied.
+      properties:
+        title:
+          type: string
+          example: "Updated title"
+        description:
+          type: string
+          nullable: true
+          example: "Updated description"
+        status:
+          $ref: '#/components/schemas/TodoStatus'
+        priority:
+          $ref: '#/components/schemas/TodoPriority'
+        dueDate:
+          type: string
+          format: date
+          nullable: true
+          example: "2026-07-01"
+        tags:
+          type: array
+          items:
+            type: string
+          nullable: true
+          example: ["personal"]
+
+    TodoStatus:
+      type: string
+      enum: [PENDING, IN_PROGRESS, COMPLETED, CANCELLED]
+      description: Lifecycle status of the todo. Defaults to `PENDING` on creation.
+      example: "PENDING"
+
+    TodoPriority:
+      type: string
+      enum: [LOW, MEDIUM, HIGH]
+      description: Priority level of the todo. Defaults to `LOW` on creation.
+      example: "LOW"

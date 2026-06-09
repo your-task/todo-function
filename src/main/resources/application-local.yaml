@@ -1,0 +1,12 @@
+app:
+  dynamodb:
+    create-table: true
+
+spring:
+  cloud:
+    aws:
+      dynamodb:
+        endpoint: http://localhost:4566
+      credentials:
+        access-key: test
+        secret-key: test

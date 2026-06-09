@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: todo-function
+  cloud:
+    aws:
+      region:
+        static: eu-central-1

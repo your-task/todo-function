@@ -4,10 +4,14 @@ import io.awspring.cloud.dynamodb.DynamoDbTableNameResolver;
 import org.springframework.stereotype.Component;
 
 @Component
-class CustomTableNameResolver implements DynamoDbTableNameResolver {
+class TableNameResolver implements DynamoDbTableNameResolver {
 
     @Override
     public <T> String resolve(Class<T> clazz) {
-        return clazz.getAnnotation(TableName.class).name();
+        TableName annotation = clazz.getAnnotation(TableName.class);
+        if (annotation != null) {
+            return annotation.name();
+        }
+        return clazz.getSimpleName().replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase();
     }
 }

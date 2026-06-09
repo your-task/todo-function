@@ -64,10 +64,23 @@ public class TodoFunctionApplication {
                     return ServerResponse.ok().contentType(APPLICATION_JSON).body(tags);
                 })
                 .GET("", req -> {
+                    var q        = req.param("q").map(String::toLowerCase).orElse(null);
+                    var tag      = req.param("tag").map(String::toLowerCase).orElse(null);
+                    var status   = req.param("status").map(String::toLowerCase).orElse(null);
+                    var priority = req.param("priority").map(String::toLowerCase).orElse(null);
+                    var dueDate  = req.param("dueDate").map(String::toLowerCase).orElse(null);
                     var todos = dynamoDbTemplate
                         .scan(ScanEnhancedRequest.builder().build(), Todo.class)
                         .stream()
                         .flatMap(page -> page.items().stream())
+                        .filter(t -> {
+                            boolean matchesQ        = q == null        || q.isBlank()        || (t.getTitle() != null && t.getTitle().toLowerCase().contains(q)) || (t.getDescription() != null && t.getDescription().toLowerCase().contains(q));
+                            boolean matchesTag      = tag == null      || tag.isBlank()      || (t.getTags() != null && t.getTags().stream().anyMatch(s -> s.toLowerCase().contains(tag)));
+                            boolean matchesStatus   = status == null   || status.isBlank()   || (t.getStatus() != null && t.getStatus().toLowerCase().contains(status));
+                            boolean matchesPriority = priority == null || priority.isBlank() || (t.getPriority() != null && t.getPriority().toLowerCase().contains(priority));
+                            boolean matchesDueDate  = dueDate == null  || dueDate.isBlank()  || (t.getDueDate() != null && t.getDueDate().toLowerCase().contains(dueDate));
+                            return matchesQ && matchesTag && matchesStatus && matchesPriority && matchesDueDate;
+                        })
                         .toList();
                     return ServerResponse.ok().contentType(APPLICATION_JSON).body(todos);
                 })

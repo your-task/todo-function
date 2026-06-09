@@ -195,6 +195,133 @@ class TodoFunctionApplicationTests {
     }
 
     @Test
+    void listTodos_filterByTitle() {
+        client.post().uri("/todo")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("title", "Buy groceries", "description", "Milk and eggs"))
+                .exchange().expectStatus().isCreated();
+
+        client.get().uri("/todo?q=groceries")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[?(@.title == 'Buy groceries')]").isNotEmpty();
+    }
+
+    @Test
+    void listTodos_filterByDescription() {
+        client.post().uri("/todo")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("title", "Unique search desc todo", "description", "special-description-xyz"))
+                .exchange().expectStatus().isCreated();
+
+        client.get().uri("/todo?q=special-description-xyz")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[?(@.title == 'Unique search desc todo')]").isNotEmpty();
+    }
+
+    @Test
+    void listTodos_filterByTag() {
+        client.post().uri("/todo")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("title", "Tagged search test", "tags", List.of("searchable-tag-abc")))
+                .exchange().expectStatus().isCreated();
+
+        client.get().uri("/todo?tag=searchable-tag-abc")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[?(@.title == 'Tagged search test')]").isNotEmpty();
+    }
+
+    @Test
+    void listTodos_filterByStatus() {
+        client.post().uri("/todo")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("title", "Status filter test", "status", "COMPLETED"))
+                .exchange().expectStatus().isCreated();
+
+        client.get().uri("/todo?status=COMPLETED")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[?(@.title == 'Status filter test')]").isNotEmpty();
+    }
+
+    @Test
+    void listTodos_filterByPriority() {
+        client.post().uri("/todo")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("title", "Priority filter test", "priority", "HIGH"))
+                .exchange().expectStatus().isCreated();
+
+        client.get().uri("/todo?priority=HIGH")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[?(@.title == 'Priority filter test')]").isNotEmpty();
+    }
+
+    @Test
+    void listTodos_filterByDueDate() {
+        client.post().uri("/todo")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("title", "DueDate filter test", "dueDate", "2099-12-31"))
+                .exchange().expectStatus().isCreated();
+
+        client.get().uri("/todo?dueDate=2099-12")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[?(@.title == 'DueDate filter test')]").isNotEmpty();
+    }
+
+    @Test
+    void listTodos_filterByQAndTagCombined() {
+        client.post().uri("/todo")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("title", "Combined filter todo", "description", "unique-desc-qandtag", "tags", List.of("combined-tag-xyz")))
+                .exchange().expectStatus().isCreated();
+        // another todo that matches q but not tag
+        client.post().uri("/todo")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("title", "Combined filter todo", "description", "unique-desc-qandtag"))
+                .exchange().expectStatus().isCreated();
+
+        client.get().uri("/todo?q=unique-desc-qandtag&tag=combined-tag-xyz")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[?(@.description == 'unique-desc-qandtag' && @.tags[0] == 'combined-tag-xyz')]").isNotEmpty()
+                .jsonPath("$[?(@.description == 'unique-desc-qandtag' && !@.tags)]").isEmpty();
+    }
+
+    @Test
+    void listTodos_filterIsCaseInsensitive() {
+        client.post().uri("/todo")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("title", "CaseSensitiveTitle"))
+                .exchange().expectStatus().isCreated();
+
+        client.get().uri("/todo?q=casesensitivetitle")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[?(@.title == 'CaseSensitiveTitle')]").isNotEmpty();
+    }
+
+    @Test
+    void listTodos_filterReturnsEmptyWhenNoMatch() {
+        client.get().uri("/todo?q=zzz-no-match-possible-xqz")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .isEqualTo("[]");
+    }
+
+    @Test
     void getTags_returnsEmptyListWhenNoTodosHaveTags() {
         client.get().uri("/todo/tags")
                 .exchange()

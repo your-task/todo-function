@@ -28,27 +28,81 @@ paths:
   /todo:
     get:
       tags: [todos]
-      summary: List all todos
+      summary: List and filter todos
+      description: |
+        Returns all todos. All query parameters are optional and combined with AND when multiple are supplied.
+        All matching is case-insensitive substring match.
       operationId: listTodos
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Substring match against `title` or `description`.
+          schema:
+            type: string
+          example: "groceries"
+        - name: tag
+          in: query
+          required: false
+          description: Substring match against any value in the `tags` list.
+          schema:
+            type: string
+          example: "work"
+        - name: status
+          in: query
+          required: false
+          description: Substring match against `status`.
+          schema:
+            type: string
+          example: "IN_PROGRESS"
+        - name: priority
+          in: query
+          required: false
+          description: Substring match against `priority`.
+          schema:
+            type: string
+          example: "HIGH"
+        - name: dueDate
+          in: query
+          required: false
+          description: Substring match against `dueDate` (ISO-8601 date string). Useful for filtering by year or month (e.g. `2026-06`).
+          schema:
+            type: string
+          example: "2026-06"
       responses:
         '200':
-          description: All todos in the table
+          description: Todos matching all supplied filters, or all todos when no filters are given.
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/Todo'
-              example:
-                - id: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
-                  title: "Buy groceries"
-                  description: "Milk, eggs, bread"
-                  status: "PENDING"
-                  priority: "HIGH"
-                  dueDate: "2026-06-30"
-                  tags: ["personal", "urgent"]
-                  createdAt: "2026-06-09T13:00:00Z"
-                  updatedAt: "2026-06-09T13:00:00Z"
+              examples:
+                noFilter:
+                  summary: No filters — all todos
+                  value:
+                    - id: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                      title: "Buy groceries"
+                      description: "Milk, eggs, bread"
+                      status: "PENDING"
+                      priority: "HIGH"
+                      dueDate: "2026-06-30"
+                      tags: ["personal", "urgent"]
+                      createdAt: "2026-06-09T13:00:00Z"
+                      updatedAt: "2026-06-09T13:00:00Z"
+                filtered:
+                  summary: Filtered by q=groceries&tag=personal&status=PENDING
+                  value:
+                    - id: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                      title: "Buy groceries"
+                      description: "Milk, eggs, bread"
+                      status: "PENDING"
+                      priority: "HIGH"
+                      dueDate: "2026-06-30"
+                      tags: ["personal", "urgent"]
+                      createdAt: "2026-06-09T13:00:00Z"
+                      updatedAt: "2026-06-09T13:00:00Z"
 
     post:
       tags: [todos]
